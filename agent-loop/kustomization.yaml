@@ -1,0 +1,10 @@
+# agent-loop: Slack triage agent (code: github.com/rohitpotato/agent-loop).
+# Static pieces only. Sandbox pods are created and deleted by the loop at
+# runtime, so Argo never sees them.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - loop.yaml
+  - sandbox.yaml
+  - network-policies.yaml
