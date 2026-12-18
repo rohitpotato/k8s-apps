@@ -1,0 +1,70 @@
+# Enforced by the NetworkPolicy controller k3s ships alongside flannel.
+# Policies see post-DNAT addresses: the API server is the server node's IP on
+# :6443, and Services appear as their pods' ports.
+
+# Loop: no ingress (Slack is an outbound websocket). Egress to DNS, the API
+# server (to manage sandbox pods), Postgres, sandbox daemons, and the internet
+# (Claude API, Slack).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-loop
+  namespace: agent-loop
+spec:
+  podSelector:
+    matchLabels: { app: agent-loop }
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ ipBlock: { cidr: 45.136.30.195/32 } }]
+      ports: [{ protocol: TCP, port: 6443 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: postgres } }
+      ports: [{ protocol: TCP, port: 5432 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: agent-sandbox } }
+          podSelector: { matchLabels: { app: agent-sandbox } }
+      ports: [{ protocol: TCP, port: 8080 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16,
+                     45.136.30.195/32, 85.235.64.163/32, 194.59.206.106/32]
+---
+# Sandboxes: ingress only from the loop on :8080. Egress to DNS, the API
+# server (kubectl, read-only by RBAC), app HTTP ports in namespaces labelled
+# agent-debuggable=true, and the internet. Postgres, Redis, Vault, kubelets
+# and other pods stay unreachable.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-sandbox
+  namespace: agent-sandbox
+spec:
+  podSelector:
+    matchLabels: { app: agent-sandbox }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: agent-loop } }
+          podSelector: { matchLabels: { app: agent-loop } }
+      ports: [{ protocol: TCP, port: 8080 }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ ipBlock: { cidr: 45.136.30.195/32 } }]
+      ports: [{ protocol: TCP, port: 6443 }]
+    - to:
+        - namespaceSelector: { matchLabels: { agent-debuggable: "true" } }
+      ports: [{ protocol: TCP, port: 80 }, { protocol: TCP, port: 8080 }, { protocol: TCP, port: 3000 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16,
+                     45.136.30.195/32, 85.235.64.163/32, 194.59.206.106/32]
