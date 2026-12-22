@@ -1,8 +1,13 @@
 # One-shot Job that ensures every application-scoped database exists.
 #
-# Runs as a PostSync hook of the postgres Argo Application → fires after the
-# StatefulSet reports healthy on every sync. Idempotent: uses `SELECT 1 FROM
-# pg_database` guarded CREATE, so re-runs are cheap no-ops.
+# A regular resource, not a hook: Argo leaves hooks out of its diff, so
+# editing DATABASES on a hook never made the app OutOfSync and the Job never
+# re-ran. As a regular resource, any change to this file is a diff; auto-sync
+# then deletes and recreates the Job (a Job's template is immutable, hence
+# Force + Replace), and it runs again. Idempotent: guarded CREATE, so re-runs
+# are cheap no-ops.
+#
+# Wave 1: after the StatefulSet (wave 0) is healthy.
 #
 # Adding a new app? Append its DB name to the DATABASES list below.
 apiVersion: batch/v1
@@ -11,13 +16,11 @@ metadata:
   name: postgres-bootstrap-databases
   namespace: postgres
   annotations:
-    # PostSync so it runs after the StatefulSet is healthy; BeforeHookCreation
-    # so the previous Job is removed before the next one fires (avoids "Job
-    # already exists" on re-sync).
-    argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
 spec:
-  ttlSecondsAfterFinished: 3600
+  # No ttlSecondsAfterFinished: the finished Job must stay, or Argo sees it
+  # missing and recreates it on every self-heal.
   backoffLimit: 5
   template:
     spec:
