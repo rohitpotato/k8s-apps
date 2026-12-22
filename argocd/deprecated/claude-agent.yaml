@@ -1,0 +1,30 @@
+# DEPRECATED (2026-12-23): replaced by agent-loop. Kept for reference, but
+# outside argocd/apps/, so scan-apps no longer creates it. scan-apps prunes,
+# so it deletes this Application, and the resources-finalizer below then
+# deletes everything it deployed from agent/ (namespace, StatefulSet, PVC
+# claude-agent-home and its data, PriorityClass agent-low, ...).
+#
+# To bring it back: move this file into argocd/apps/production/ and re-add
+# the claude-agent subjects to rbac/agent-read-only/*-binding.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: claude-agent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: k8s-apps-project
+  source:
+    repoURL: https://github.com/rohitpotato/k8s-apps.git
+    targetRevision: main
+    path: agent
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
