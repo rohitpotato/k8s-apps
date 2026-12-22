@@ -52,7 +52,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: loop
-          image: ghcr.io/rohitpotato/agent-loop:dev
+          image: ghcr.io/rohitpotato/agent-loop:main-5128e5a
           # ANTHROPIC_API_KEY, SLACK_*_TOKEN and DATABASE_URL, from the
           # ExternalSecret in external-secret.yaml.
           envFrom:
@@ -61,7 +61,7 @@ spec:
             - { name: SANDBOX_MODE, value: kube }
             - { name: SANDBOX_NAMESPACE, value: agent-sandbox }
             - { name: SANDBOX_SERVICE_ACCOUNT, value: agent-sandbox }
-            - { name: SANDBOX_IMAGE, value: ghcr.io/rohitpotato/agent-sandbox:dev }
+            - { name: SANDBOX_IMAGE, value: ghcr.io/rohitpotato/agent-sandbox:main-5128e5a }
             - { name: MODEL, value: claude-haiku-5-5 }
           securityContext:
             allowPrivilegeEscalation: false
