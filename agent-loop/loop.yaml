@@ -31,28 +31,6 @@ subjects:
     name: agent-loop
     namespace: agent-loop
 ---
-# Secrets from Vault:
-#   vault kv put kv/agent-loop anthropic_api_key=sk-ant-... slack_app_token=xapp-... \
-#     slack_bot_token=xoxb-... database_url='postgres://agentloop:...@postgres.postgres.svc.cluster.local:5432/agentloop'
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: agent-loop
-  namespace: agent-loop
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    name: vault-backend
-    kind: ClusterSecretStore
-  target:
-    name: agent-loop
-    creationPolicy: Owner
-  data:
-    - { secretKey: ANTHROPIC_API_KEY, remoteRef: { key: agent-loop, property: anthropic_api_key } }
-    - { secretKey: SLACK_APP_TOKEN, remoteRef: { key: agent-loop, property: slack_app_token } }
-    - { secretKey: SLACK_BOT_TOKEN, remoteRef: { key: agent-loop, property: slack_bot_token } }
-    - { secretKey: DATABASE_URL, remoteRef: { key: agent-loop, property: database_url } }
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -75,11 +53,14 @@ spec:
       containers:
         - name: loop
           image: ghcr.io/rohitpotato/agent-loop:dev
+          # ANTHROPIC_API_KEY, SLACK_*_TOKEN and DATABASE_URL, from the
+          # ExternalSecret in external-secret.yaml.
           envFrom:
             - secretRef: { name: agent-loop }
           env:
             - { name: SANDBOX_MODE, value: kube }
             - { name: SANDBOX_NAMESPACE, value: agent-sandbox }
+            - { name: SANDBOX_SERVICE_ACCOUNT, value: agent-sandbox }
             - { name: SANDBOX_IMAGE, value: ghcr.io/rohitpotato/agent-sandbox:dev }
             - { name: MODEL, value: claude-haiku-5-5 }
           securityContext:

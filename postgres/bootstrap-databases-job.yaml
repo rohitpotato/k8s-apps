@@ -44,7 +44,7 @@ spec:
                   key: password
             - name: DATABASES
               # Space-separated list — add new app databases here.
-              value: ""
+              value: "agentloop"
           command:
             - sh
             - -euc

@@ -2,6 +2,9 @@
 # `view` (no Secrets, exec or port-forward) plus the existing
 # `agent-cluster-read` ClusterRole from k8s-apps/rbac/agent-read-only
 # (nodes, CRDs: Argo, ESO, cert-manager, Gateway API, ...).
+# No kubeconfig or stored token: Kubernetes mounts a short-lived token for this
+# ServiceAccount into each sandbox pod and rotates it, and kubectl uses it
+# through its in-cluster config.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
