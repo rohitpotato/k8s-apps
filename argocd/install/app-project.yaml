@@ -43,6 +43,10 @@ spec:
       server: https://kubernetes.default.svc
     - namespace: agent
       server: https://kubernetes.default.svc
+    - namespace: agent-loop
+      server: https://kubernetes.default.svc
+    - namespace: agent-sandbox
+      server: https://kubernetes.default.svc
   clusterResourceWhitelist:
     - group: '*'      # All API groups
       kind: '*'       # All kinds

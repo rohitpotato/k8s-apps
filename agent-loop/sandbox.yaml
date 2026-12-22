@@ -1,0 +1,49 @@
+# Identity of every sandbox pod: read-only cluster access, via the built-in
+# `view` (no Secrets, exec or port-forward) plus the existing
+# `agent-cluster-read` ClusterRole from k8s-apps/rbac/agent-read-only
+# (nodes, CRDs: Argo, ESO, cert-manager, Gateway API, ...).
+# No kubeconfig or stored token: Kubernetes mounts a short-lived token for this
+# ServiceAccount into each sandbox pod and rotates it, and kubectl uses it
+# through its in-cluster config.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-sandbox
+  namespace: agent-sandbox
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: agent-sandbox-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: agent-sandbox
+    namespace: agent-sandbox
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: agent-sandbox-cluster-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-cluster-read
+subjects:
+  - kind: ServiceAccount
+    name: agent-sandbox
+    namespace: agent-sandbox
+---
+# Capacity cap: at most 4 sandbox pods at once. When it's full, pod creation
+# is refused, the tool call returns an error, and the agent says so in Slack.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: sandbox-pods
+  namespace: agent-sandbox
+spec:
+  hard:
+    pods: "4"

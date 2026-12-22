@@ -1,0 +1,72 @@
+# The loop: one replica (it owns every session and sandbox), Recreate so two
+# never overlap.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-loop
+  namespace: agent-loop
+---
+# The loop may manage pods in agent-sandbox and nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agent-loop-sandboxes
+  namespace: agent-sandbox
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agent-loop-sandboxes
+  namespace: agent-sandbox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agent-loop-sandboxes
+subjects:
+  - kind: ServiceAccount
+    name: agent-loop
+    namespace: agent-loop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-loop
+  namespace: agent-loop
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: agent-loop }
+  template:
+    metadata:
+      labels: { app: agent-loop }
+    spec:
+      serviceAccountName: agent-loop
+      nodeSelector: { nodeRole: worker }
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: loop
+          image: ghcr.io/rohitpotato/agent-loop:main-5128e5a
+          # ANTHROPIC_API_KEY, SLACK_*_TOKEN and DATABASE_URL, from the
+          # ExternalSecret in external-secret.yaml.
+          envFrom:
+            - secretRef: { name: agent-loop }
+          env:
+            - { name: SANDBOX_MODE, value: kube }
+            - { name: SANDBOX_NAMESPACE, value: agent-sandbox }
+            - { name: SANDBOX_SERVICE_ACCOUNT, value: agent-sandbox }
+            - { name: SANDBOX_IMAGE, value: ghcr.io/rohitpotato/agent-sandbox:main-5128e5a }
+            - { name: MODEL, value: claude-haiku-5-5 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
