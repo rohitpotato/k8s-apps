@@ -54,7 +54,7 @@ spec:
         - name: loop
           image: ghcr.io/rohitpotato/agent-loop:main-5128e5a
           # ANTHROPIC_API_KEY, SLACK_*_TOKEN and DATABASE_URL, from the
-          # ExternalSecret in external-secret.yaml.
+          # ExternalSecret in eso-secrets/agent-loop.yaml.
           envFrom:
             - secretRef: { name: agent-loop }
           env:

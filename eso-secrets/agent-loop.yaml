@@ -24,6 +24,10 @@ kind: ExternalSecret
 metadata:
   name: agent-loop
   namespace: agent-loop
+  annotations:
+    # Moved here from the agent-loop app; this keeps that app from pruning
+    # it (and the Secret it owns) during the hand-over.
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   refreshInterval: 1h
   secretStoreRef:
